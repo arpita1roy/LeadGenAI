@@ -1,0 +1,396 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadGen AI CRM</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6fb;
+            color: #1f2937;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 24px 6%;
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+        }
+
+        header p {
+            margin: 0;
+            color: #cbd5e1;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .summary-card,
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .summary-card h3 {
+            margin: 0 0 10px;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .summary-card strong {
+            font-size: 28px;
+        }
+
+        .panel {
+            margin-bottom: 24px;
+            overflow-x: auto;
+        }
+
+        .panel h2 {
+            margin-top: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 700px;
+        }
+
+        th,
+        td {
+            padding: 13px 10px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .Hot {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .Warm {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .Cold {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        button {
+            border: 0;
+            border-radius: 7px;
+            padding: 9px 13px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 3px;
+        }
+
+        .refresh {
+            background: #2563eb;
+            color: white;
+        }
+
+        .approve {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .reject {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .approval-item {
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .approval-item p {
+            margin: 8px 0;
+        }
+
+        .message {
+            color: #64748b;
+            padding: 12px 0;
+        }
+
+        .error {
+            color: #b91c1c;
+        }
+
+        @media (max-width: 700px) {
+            .summary {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>LeadGen AI</h1>
+        <p>Agentic Lead Qualification & CRM Dashboard</p>
+    </header>
+
+    <main>
+        <div class="summary">
+            <div class="summary-card">
+                <h3>Total Leads</h3>
+                <strong id="totalLeads">0</strong>
+            </div>
+
+            <div class="summary-card">
+                <h3>Hot Leads</h3>
+                <strong id="hotLeads">0</strong>
+            </div>
+
+            <div class="summary-card">
+                <h3>Pending Approvals</h3>
+                <strong id="pendingCount">0</strong>
+            </div>
+        </div>
+
+        <section class="panel">
+            <h2>CRM Leads</h2>
+            <button class="refresh" onclick="loadDashboard()">
+                Refresh Dashboard
+            </button>
+
+            <p id="leadMessage" class="message">Loading leads...</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Company</th>
+                        <th>Email</th>
+                        <th>AI Score</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="leadTable"></tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <h2>Pending Approval Requests</h2>
+            <p id="approvalMessage" class="message">
+                Loading approval requests...
+            </p>
+            <div id="approvalList"></div>
+        </section>
+    </main>
+
+    <script>
+        const API = "http://127.0.0.1:8000";
+
+        async function loadDashboard() {
+            const leadMessage = document.getElementById("leadMessage");
+            const approvalMessage =
+                document.getElementById("approvalMessage");
+
+            leadMessage.textContent = "Loading leads...";
+            approvalMessage.textContent = "Loading approvals...";
+
+            try {
+                const [leadsResponse, approvalsResponse] =
+                    await Promise.all([
+                        fetch(`${API}/api/leads/`),
+                        fetch(`${API}/api/approvals/pending`)
+                    ]);
+
+                if (!leadsResponse.ok || !approvalsResponse.ok) {
+                    throw new Error("Could not load CRM data.");
+                }
+
+                const leads = await leadsResponse.json();
+                const approvals = await approvalsResponse.json();
+
+                renderLeads(leads);
+                renderApprovals(approvals);
+
+                document.getElementById("totalLeads").textContent =
+                    leads.length;
+
+                document.getElementById("hotLeads").textContent =
+                    leads.filter(lead => lead.category === "Hot").length;
+
+                document.getElementById("pendingCount").textContent =
+                    approvals.length;
+
+                leadMessage.textContent =
+                    leads.length ? "" : "No leads found.";
+
+                approvalMessage.textContent =
+                    approvals.length
+                        ? ""
+                        : "No pending approval requests.";
+
+            } catch (error) {
+                leadMessage.textContent =
+                    "Unable to connect to backend. Make sure FastAPI is running.";
+                leadMessage.classList.add("error");
+
+                approvalMessage.textContent = error.message;
+                approvalMessage.classList.add("error");
+            }
+        }
+
+        function renderLeads(leads) {
+            const table = document.getElementById("leadTable");
+            table.replaceChildren();
+
+            leads.forEach(lead => {
+                const row = document.createElement("tr");
+
+                const values = [
+                    lead.name || "-",
+                    lead.company || "-",
+                    lead.email || "-",
+                    lead.score,
+                    lead.category,
+                    lead.status
+                ];
+
+                values.forEach((value, index) => {
+                    const cell = document.createElement("td");
+
+                    if (index === 4) {
+                        const badge = document.createElement("span");
+                        badge.className = `badge ${lead.category}`;
+                        badge.textContent = lead.category;
+                        cell.appendChild(badge);
+                    } else {
+                        cell.textContent = value;
+                    }
+
+                    row.appendChild(cell);
+                });
+
+                table.appendChild(row);
+            });
+        }
+
+        function renderApprovals(approvals) {
+            const list = document.getElementById("approvalList");
+            list.replaceChildren();
+
+            approvals.forEach(approval => {
+                const item = document.createElement("div");
+                item.className = "approval-item";
+
+                const title = document.createElement("strong");
+                title.textContent =
+                    `Approval #${approval.id} — Lead #${approval.lead_id}`;
+
+                const details = document.createElement("p");
+                details.textContent =
+                    `Proposed status: ${approval.proposed_status}`;
+
+                const reason = document.createElement("p");
+                reason.textContent =
+                    `Reason: ${approval.reason || "Not specified"}`;
+
+                const approveButton = document.createElement("button");
+                approveButton.className = "approve";
+                approveButton.textContent = "Approve";
+                approveButton.onclick = () =>
+                    decideApproval(approval.id, "approved");
+
+                const rejectButton = document.createElement("button");
+                rejectButton.className = "reject";
+                rejectButton.textContent = "Reject";
+                rejectButton.onclick = () =>
+                    decideApproval(approval.id, "rejected");
+
+                item.append(title, details, reason,
+                    approveButton, rejectButton);
+
+                list.appendChild(item);
+            });
+        }
+
+        async function decideApproval(id, decision) {
+            const confirmed = confirm(
+                `Are you sure you want to ${decision} approval #${id}?`
+            );
+
+            if (!confirmed) return;
+
+            try {
+                const response = await fetch(
+                    `${API}/api/approvals/${id}/decision`,
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ decision })
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.detail || "Approval action failed."
+                    );
+                }
+
+                alert(`Approval ${result.status.toLowerCase()}.`);
+                await loadDashboard();
+
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>
