@@ -7,6 +7,12 @@ from pydantic import BaseModel, Field
 from langchain_groq import ChatGroq
 from langgraph.graph import StateGraph, START, END
 
+from app.agent.execution_controller import (
+    create_llm,
+    execute_agent,
+    MAX_GRAPH_STEPS
+)
+
 
 # Load API key from project root .env
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -41,12 +47,7 @@ def qualify_lead(state: QualificationState):
             "GROQ_API_KEY not found. Check your project .env file."
         )
 
-    llm = ChatGroq(
-        model="openai/gpt-oss-20b",
-        temperature=0,
-        api_key=api_key
-    )
-
+    llm = create_llm(api_key)
     structured_llm = llm.with_structured_output(LeadInformation)
 
     prompt = f"""
@@ -110,11 +111,19 @@ workflow.add_edge("qualify_lead", END)
 
 lead_qualification_graph = workflow.compile()
 
-
 def run_qualification(conversation: str):
-    result = lead_qualification_graph.invoke({
-        "conversation": conversation,
-        "qualification": {}
-    })
 
-    return result["qualification"]
+    def execute():
+        result = lead_qualification_graph.invoke(
+            {
+                "conversation": conversation,
+                "qualification": {}
+            },
+            config={
+                "recursion_limit": MAX_GRAPH_STEPS
+            }
+        )
+
+        return result["qualification"]
+
+    return execute_agent(execute)
