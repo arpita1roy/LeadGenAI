@@ -1,12 +1,23 @@
 
 from langchain_core.tools import tool
+
 from app.database import SessionLocal
 from app.models.lead import Lead
+from app.agent.tool_permissions import (
+    PermissionLevel,
+    check_tool_permission
+)
 
 
 @tool
 def get_lead_details(lead_id: int) -> dict:
     """Retrieve the details of a CRM lead using its lead ID."""
+
+    if not check_tool_permission(
+        "get_lead_details",
+        PermissionLevel.READ
+    ):
+        raise PermissionError("Access denied: Lead details read permission required.")
 
     db = SessionLocal()
 
@@ -44,6 +55,12 @@ def get_lead_details(lead_id: int) -> dict:
 @tool
 def get_hot_leads() -> list:
     """Retrieve all CRM leads categorized as Hot."""
+
+    if not check_tool_permission(
+        "get_hot_leads",
+        PermissionLevel.READ
+    ):
+        raise PermissionError("Access denied: Hot leads read permission required.")
 
     db = SessionLocal()
 
