@@ -1,0 +1,59 @@
+[
+    {
+        "id": "TC01",
+        "description": "Complete lead information",
+        "conversation": "My name is Rahul Sharma. My email is rahul@example.com. I work at TechSolutions. We need an AI chatbot for customer support. Our budget is 50000 rupees and we need it within 1 month.",
+        "expected_score": 100,
+        "expected_category": "Hot",
+        "expected_fields": [
+            "name",
+            "email",
+            "company",
+            "requirements",
+            "budget",
+            "timeline"
+        ]
+    },
+    {
+        "id": "TC02",
+        "description": "Requirements and budget only",
+        "conversation": "We need an AI chatbot for our business. Our budget is 80000 rupees.",
+        "expected_score": 55,
+        "expected_category": "Warm",
+        "expected_fields": [
+            "requirements",
+            "budget"
+        ]
+    },
+    {
+        "id": "TC03",
+        "description": "Requirements and timeline only",
+        "conversation": "We need an automated customer support solution. We want to implement it within 2 months.",
+        "expected_score": 55,
+        "expected_category": "Warm",
+        "expected_fields": [
+            "requirements",
+            "timeline"
+        ]
+    },
+    {
+        "id": "TC04",
+        "description": "Company and email only",
+        "conversation": "My name is Priya. I work at NovaTech. My email is priya@example.com.",
+        "expected_score": 20,
+        "expected_category": "Cold",
+        "expected_fields": [
+            "name",
+            "company",
+            "email"
+        ]
+    },
+    {
+        "id": "TC05",
+        "description": "No qualification information",
+        "conversation": "Hello, I would like to know more about your services.",
+        "expected_score": 0,
+        "expected_category": "Cold",
+        "expected_fields": []
+    }
+]
