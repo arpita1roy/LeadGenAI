@@ -1,3 +1,4 @@
+
 from sqlalchemy import Column, Integer, String, Text, Float
 from app.database import Base
 
@@ -19,3 +20,10 @@ class Lead(Base):
     category = Column(String(20), default="Cold")
 
     status = Column(String(30), default="New")
+
+    # AI qualification processing status
+    qualification_status = Column(
+        String(20),
+        default="Pending",
+        nullable=False
+    )

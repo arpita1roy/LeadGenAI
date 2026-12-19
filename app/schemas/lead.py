@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, ConfigDict
 from typing import Optional
 
 
@@ -22,5 +22,8 @@ class LeadResponse(BaseModel):
     score: float
     category: str
     status: str
+
+    # AI qualification processing status
+    qualification_status: str
 
     model_config = ConfigDict(from_attributes=True)

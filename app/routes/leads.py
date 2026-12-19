@@ -1,4 +1,6 @@
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,9 @@ from app.database import get_db
 from app.models.lead import Lead
 from app.schemas.lead import LeadCreate, LeadResponse
 from app.agent.qualifier import run_qualification
+
+
+logger = logging.getLogger("leadgen.api.leads")
 
 router = APIRouter(
     prefix="/api/leads",
@@ -30,7 +35,6 @@ def create_lead(
                 detail="Lead with this email already exists"
             )
 
-    # Convert submitted lead information into text for the AI
     lead_info = lead_data.model_dump(exclude_none=True)
 
     conversation = "\n".join(
@@ -38,18 +42,18 @@ def create_lead(
         for key, value in lead_info.items()
     )
 
-    # Create the lead first, so it is not lost if AI qualification fails
+    # Save the lead before calling AI
     new_lead = Lead(**lead_data.model_dump())
 
     db.add(new_lead)
     db.commit()
     db.refresh(new_lead)
 
-    # Run AI qualification and save the result
+    lead_id = new_lead.id
+
     try:
         qualification = run_qualification(conversation)
 
-        # Update extracted lead information when available
         for field in [
             "name",
             "email",
@@ -65,13 +69,26 @@ def create_lead(
 
         new_lead.score = qualification.get("score", 0)
         new_lead.category = qualification.get("category", "Cold")
+        new_lead.qualification_status = "Qualified"
 
         db.commit()
         db.refresh(new_lead)
 
-    except Exception as error:
-        # Keep the lead saved even if AI qualification is unavailable
-        print(f"AI qualification failed: {error}")
+    except Exception:
+        db.rollback()
+
+        new_lead = db.query(Lead).filter(
+            Lead.id == lead_id
+        ).first()
+
+        logger.exception(
+            "AI qualification failed for lead_id=%s",
+            lead_id
+        )
+
+        new_lead.qualification_status = "Failed"
+        db.commit()
+        db.refresh(new_lead)
 
     return new_lead
 
@@ -136,6 +153,8 @@ def update_lead(
     db.refresh(lead)
 
     return lead
+
+
 @router.post("/{lead_id}/requalify", response_model=LeadResponse)
 def requalify_lead(
     lead_id: int,
@@ -151,7 +170,10 @@ def requalify_lead(
             detail="Lead not found"
         )
 
-    # Prepare existing lead details for the AI
+    # Mark qualification as in progress
+    lead.qualification_status = "Pending"
+    db.commit()
+
     conversation = "\n".join([
         f"name: {lead.name or ''}",
         f"email: {lead.email or ''}",
@@ -179,16 +201,30 @@ def requalify_lead(
 
         lead.score = qualification.get("score", 0)
         lead.category = qualification.get("category", "Cold")
+        lead.qualification_status = "Qualified"
 
         db.commit()
         db.refresh(lead)
 
         return lead
 
-    except Exception as error:
+    except Exception:
         db.rollback()
-        raise HTTPException(
-            status_code=502,
-            detail=f"AI qualification failed: {str(error)}"
+
+        logger.exception(
+            "AI requalification failed for lead_id=%s",
+            lead_id
         )
 
+        # Preserve previous qualification data
+        lead = db.query(Lead).filter(
+            Lead.id == lead_id
+        ).first()
+
+        lead.qualification_status = "Failed"
+        db.commit()
+
+        raise HTTPException(
+            status_code=502,
+            detail="AI qualification failed. Please try again later."
+        )
